@@ -175,6 +175,7 @@ input.tg:checked::after{transform:translateX(20px)}
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
  <symbol id="i-fs" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
  <symbol id="i-fsx" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+ <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></symbol>
  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
@@ -208,6 +209,7 @@ input.tg:checked::after{transform:translateX(20px)}
    <button class="ib tool" data-t="eraser" aria-label="橡皮擦"><svg class="i"><use href="#i-er"/></svg></button>
    <button class="ib tool" data-t="lasso" aria-label="套索"><svg class="i"><use href="#i-lasso"/></svg></button>
    <button class="swb" id="bSw" aria-label="顏色與粗細"><i></i></button>
+   <button class="ib" id="bPaste" aria-label="貼上" hidden><svg class="i"><use href="#i-paste"/></svg></button>
    <button class="ib" id="bImg" aria-label="插入圖片"><svg class="i"><use href="#i-img"/></svg></button>
   </div>
   <div class="sep"></div>
@@ -479,7 +481,7 @@ selbar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s
 
 /* ---------- clipboard & screenshot ---------- */
 let CLIP=null;try{CLIP=JSON.parse(localStorage.getItem('inkbook.clip')||'null')}catch(e){}
-function setClip(c){if(CLIP&&CLIP.tmp&&CLIP.tmp!==c.tmp)DB.del('blobs',CLIP.tmp).catch(()=>{});CLIP=c;try{localStorage.setItem('inkbook.clip',JSON.stringify(CLIP))}catch(e){}}
+function setClip(c){setTimeout(syncUI,0);if(CLIP&&CLIP.tmp&&CLIP.tmp!==c.tmp)DB.del('blobs',CLIP.tmp).catch(()=>{});CLIP=c;try{localStorage.setItem('inkbook.clip',JSON.stringify(CLIP))}catch(e){}}
 function copySel(){const b=sel.box;setClip({box:[b[0],b[1],b[2],b[3]],strokes:pg.strokes.filter(s=>sel.strokes.has(s)).map(s=>cloneSt(s,s.p)),images:pg.images.filter(i=>sel.imgs.has(i)).map(i=>({key:i.key,x:i.x,y:i.y,w:i.w,h:i.h}))})}
 async function pasteSystem(px,py){try{const items=await navigator.clipboard.read();for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);await insertImageFile(new File([b],'paste',{type:t}),{x:px,y:py});return}}toast('剪貼簿裡沒有圖片')}catch(e){toast('無法讀取剪貼簿，請改用「貼上」')}}
 async function pasteAt(px,py){if(!CLIP||!pg)return;const b=CLIP.box,w=b[2]-b[0],h=b[3]-b[1];let ox=clamp(px-w/2,0,Math.max(0,pg.w-w))-b[0],oy=clamp(py-h/2,0,Math.max(0,pg.h-h))-b[1];
@@ -601,7 +603,7 @@ document.addEventListener('keydown',e=>{if($('#editor').hidden||e.target.tagName
 
 /* ---------- tools ui ---------- */
 function setTool(t,src){if(S.tool!==t)log('切換成'+(TOOLN[t]||t)+'（'+(src||'程式')+'）');if(sel&&t!=='lasso'){sel=null;render()}S.tool=t;cursor=null;saveS();syncUI();drawLive()}
-function syncUI(){$$('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tool));const cfg=S.tool==='pen'?S.pen:S.tool==='hl'?S.hl:null,sw=$('#bSw');sw.classList.toggle('none',!cfg);if(cfg)sw.style.setProperty('--c',nc(cfg.c,S.night));$('#pnum').textContent=`${cur+1} / ${pages.length}`;$('#bPrev').disabled=cur<=0;$('#bNext').disabled=cur>=pages.length-1;syncUndo()}
+function syncUI(){{const bp=$('#bPaste');if(bp)bp.hidden=!CLIP}$$('.tool').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tool));const cfg=S.tool==='pen'?S.pen:S.tool==='hl'?S.hl:null,sw=$('#bSw');sw.classList.toggle('none',!cfg);if(cfg)sw.style.setProperty('--c',nc(cfg.c,S.night));$('#pnum').textContent=`${cur+1} / ${pages.length}`;$('#bPrev').disabled=cur<=0;$('#bNext').disabled=cur>=pages.length-1;syncUndo()}
 function drawPrev(){const c=$('#pPrev');if(!c)return;const t=S.tool,cfg=t==='hl'?S.hl:S.pen,W=c.clientWidth||270,H=c.clientHeight||44,d=Math.min(2,devicePixelRatio||1);c.width=W*d;c.height=H*d;const g=c.getContext('2d');g.scale(d,d);const p=[];for(let i=0;i<=60;i++){const x=16+(W-32)*i/60;p.push(x,H/2+Math.sin(i/60*Math.PI*2)*H*0.22,t==='hl'?0.5:0.15+0.7*Math.sin(i/60*Math.PI))}g.fillStyle=paperCol(S.night);g.fillRect(0,0,W,H);const st={t:t==='hl'?'hl':'pen',c:cfg.c,s:cfg.s,p};if(t!=='hl'){st.k=S.pen.k;st.o={th:S.pen.th,sl:S.pen.sl,sm:0.5,ts:S.pen.tp,te:S.pen.tp}}drawStroke(g,st,S.night)}
 function toolPop(anchor){const t=S.tool;
  if(t==='lasso'){openPop(anchor,`<div class="ph">套索</div><p class="hint">用筆圈起筆跡或圖片。選取後可以拖曳移動、拉右下角的圓點縮放，也能換顏色、複製或刪除。</p>`);return}
@@ -617,6 +619,7 @@ function toolPop(anchor){const t=S.tool;
 $$('.tool').forEach(b=>b.onclick=()=>{if(S.tool===b.dataset.t)toolPop(b);else{closePop();setTool(b.dataset.t,'工具列'+(lastPtr?'，'+lastPtr:''))}});
 $('#bSw').onclick=e=>toolPop(e.currentTarget);
 $('#bUndo').onclick=()=>undo('工具列按鈕'+(lastPtr?'，'+lastPtr:''));$('#bRedo').onclick=()=>redo('工具列按鈕'+(lastPtr?'，'+lastPtr:''));
+$('#bPaste').onclick=()=>{if(!pg||!CLIP)return;log('貼上（工具列按鈕）');if(openNote&&openNote.p===pg){const n=noteOf(pg,openNote.id);if(n){const r=notePanel(pg,n);pasteIntoNote({n,r},{x:r.x+r.w/2,y:r.y+r.h/2});return}}const cy=clamp((SH/2-cam.ty)/cam.s-pg._oy,0,pg.h),cx=clamp((SW/2-cam.tx)/cam.s,0,pg.w);pasteAt(cx,cy)};
 $('#bImg').onclick=()=>$('#fImg').click();
 $('#bPrev').onclick=()=>goPage(cur-1);$('#bNext').onclick=()=>goPage(cur+1);
 $('#bAdd').onclick=()=>addPage(cur);

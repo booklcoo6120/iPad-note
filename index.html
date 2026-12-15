@@ -265,7 +265,7 @@ html.windowed .hbar{padding-left:max(92px,env(safe-area-inset-left))}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const now=()=>performance.now();
-function checkWindowed(){try{const ipad=navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);const a=screen.width,b=screen.height,W=innerWidth,H=innerHeight;const full=(W>=a-2&&H>=b-80)||(W>=b-2&&H>=a-80);document.documentElement.classList.toggle('windowed',ipad&&!full)}catch(e){}}
+function checkWindowed(){try{const ipad=navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;document.documentElement.classList.toggle('windowed',ipad&&app)}catch(e){}}
 checkWindowed();addEventListener('resize',checkWindowed);
 const LOG=[];function log(m){LOG.push([Date.now(),m]);if(LOG.length>80)LOG.shift()}
 const TOOLN={pen:'鋼筆',hl:'螢光筆',eraser:'橡皮擦',lasso:'套索'};
